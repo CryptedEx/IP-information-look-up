@@ -1,319 +1,471 @@
-<!DOCTYPE html>
+# Preparing the full HTML content for advanced Discord-style animated IP lookup.
+full_html = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Discord Style IP Lookup</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Whitney:wght@400;600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
 
-  /* Discord Dark Theme Colors */
-  :root {
-    --background: #36393f;
-    --background-secondary: #2f3136;
-    --background-tertiary: #202225;
-    --text-primary: #dcddde;
-    --text-secondary: #b9bbbe;
-    --text-muted: #72767d;
-    --accent: #7289da;
-    --embed-background: #2f3136;
-    --embed-border: #202225;
-  }
-
+  /* Reset */
   * {
     box-sizing: border-box;
   }
-
   body {
-    margin: 0; padding: 0;
-    background: var(--background);
-    font-family: 'Whitney', 'Arial', sans-serif;
-    color: var(--text-primary);
+    margin: 0; padding: 20px;
+    background: #2f3136;
+    font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #dcddde;
     display: flex;
     flex-direction: column;
+    align-items: center;
     min-height: 100vh;
   }
 
-  header {
-    background: var(--background-secondary);
-    padding: 15px 30px;
-    font-size: 1.5rem;
+  h1 {
+    color: #fff;
     font-weight: 600;
-    color: var(--accent);
+    margin-bottom: 24px;
     user-select: none;
-    text-align: center;
-    letter-spacing: 0.05em;
-    border-bottom: 1px solid #202225;
+    font-size: 2rem;
   }
 
-  main {
-    flex: 1;
-    padding: 20px 30px;
-    display: flex;
-    justify-content: center;
-  }
-
-  form {
-    max-width: 600px;
-    width: 100%;
-  }
-
-  input[type="text"] {
-    width: 100%;
-    padding: 15px 20px;
+  /* Input & Button */
+  #ip-input {
+    width: 320px;
+    max-width: 90vw;
+    padding: 12px 15px;
     border-radius: 5px;
     border: none;
-    font-size: 1.1rem;
+    font-size: 18px;
+    background: #202225;
+    color: #dcddde;
     outline: none;
-    background: var(--background-tertiary);
-    color: var(--text-primary);
-    box-shadow: inset 0 0 5px #000000aa;
+    box-shadow: inset 0 0 5px rgba(0,0,0,0.5);
     transition: box-shadow 0.3s ease;
   }
-  input[type="text"]:focus {
-    box-shadow: 0 0 10px var(--accent);
+  #ip-input:focus {
+    box-shadow: 0 0 8px #7289da;
   }
 
-  button {
+  #lookup-btn {
     margin-top: 12px;
-    width: 100%;
-    background: var(--accent);
+    background: #7289da;
     border: none;
-    color: white;
+    padding: 10px 25px;
     font-weight: 600;
-    font-size: 1.1rem;
-    padding: 15px 0;
+    color: white;
+    font-size: 18px;
     border-radius: 5px;
     cursor: pointer;
-    transition: background 0.25s ease;
+    user-select: none;
+    transition: background 0.3s ease;
   }
-  button:hover {
+  #lookup-btn:hover:not(:disabled) {
     background: #5b6eae;
   }
-  button:disabled {
-    background: #444a66;
+  #lookup-btn:disabled {
+    opacity: 0.5;
     cursor: not-allowed;
   }
 
-  /* Result Card like Discord embed */
-  .embed {
-    margin-top: 25px;
-    background: var(--embed-background);
-    border-left: 4px solid var(--accent);
-    padding: 20px;
-    border-radius: 5px;
-    color: var(--text-primary);
-    box-shadow: 0 1px 5px #00000090;
+  /* Loading Spinner */
+  #loading {
+    margin-top: 20px;
+    border: 4px solid #202225;
+    border-top: 4px solid #7289da;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    animation: spin 1s linear infinite;
+    display: none;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg);}
   }
 
+  /* Discord embed container */
+  #result {
+    margin-top: 32px;
+    width: 100%;
+    max-width: 800px;
+    background: #36393f;
+    border-radius: 8px;
+    border-left: 4px solid #00b0f4;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.7);
+    user-select: text;
+    opacity: 0;
+    transform: translateY(15px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    position: relative;
+  }
+  #result.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Embed Header */
   .embed-header {
     display: flex;
     align-items: center;
-    margin-bottom: 15px;
+    padding: 16px 20px;
+    border-bottom: 1px solid #2f3136;
   }
-
   .embed-header img {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
     margin-right: 12px;
-    object-fit: contain;
   }
-
   .embed-header h2 {
-    margin: 0;
     font-weight: 600;
-    font-size: 1.3rem;
+    font-size: 22px;
+    margin: 0;
+    color: #00b0f4;
+  }
+  .embed-timestamp {
+    margin-left: auto;
+    color: #72767d;
+    font-size: 13px;
+    font-family: monospace;
   }
 
-  .embed-fields {
+  /* Embed Content */
+  .embed-content {
+    padding: 20px;
     display: flex;
     flex-wrap: wrap;
-    gap: 15px 20px;
+    gap: 18px;
   }
-
-  .field {
+  .embed-field {
+    background: #2f3136;
+    padding: 14px 18px;
+    border-radius: 6px;
     flex: 1 1 45%;
-    min-width: 230px;
-    background: var(--background-secondary);
-    border-radius: 5px;
-    padding: 10px 15px;
+    min-width: 200px;
   }
-
   .field-name {
+    color: #b9bbbe;
+    font-size: 13px;
     font-weight: 600;
-    color: var(--accent);
-    margin-bottom: 5px;
-    font-size: 0.95rem;
+    margin-bottom: 6px;
+  }
+  .field-value {
+    font-size: 16px;
+    color: #dcddde;
+    word-break: break-word;
+    white-space: pre-wrap;
   }
 
-  .field-value {
-    font-size: 0.9rem;
-    color: var(--text-secondary);
-    word-break: break-word;
+  /* Thumbnail */
+  .embed-thumbnail {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    width: 48px;
+    height: 48px;
+    border-radius: 6px;
+    border: 1.5px solid #2f3136;
+    background: #36393f;
   }
 
   /* Footer */
-  .footer {
-    margin-top: 25px;
-    font-size: 0.85rem;
-    color: var(--text-muted);
-    text-align: center;
+  .embed-footer {
+    border-top: 1px solid #2f3136;
+    padding: 12px 20px;
+    font-size: 12px;
+    color: #72767d;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     user-select: none;
+  }
+  .embed-footer img {
+    width: 16px;
+    height: 16px;
+  }
+  .embed-footer span {
+    font-weight: 600;
   }
 
   /* Responsive */
   @media (max-width: 600px) {
-    .field {
+    .embed-field {
       flex: 1 1 100%;
     }
-  }
-
-  /* Spinner */
-  .spinner {
-    border: 4px solid #2f3136;
-    border-top: 4px solid var(--accent);
-    border-radius: 50%;
-    width: 32px;
-    height: 32px;
-    animation: spin 1s linear infinite;
-    margin: 30px auto 0;
-    display: none;
-  }
-
-  @keyframes spin {
-    0% { transform: rotate(0deg);}
-    100% { transform: rotate(360deg);}
   }
 </style>
 </head>
 <body>
 
-<header>IP Lookup - Discord Style</header>
+<h1>Discord Style IP Lookup</h1>
+<input type="text" id="ip-input" placeholder="Enter IPv4 or IPv6 address" autocomplete="off" />
+<button id="lookup-btn">Lookup</button>
+<div id="loading" aria-label="Loading spinner"></div>
 
-<main>
-  <form id="ipForm" autocomplete="off">
-    <input
-      type="text"
-      id="ipInput"
-      placeholder="Enter IPv4 or IPv6 address"
-      required
-      pattern="^(([0-9]{1,3}\.){3}[0-9]{1,3}|([a-fA-F0-9:]+))$"
-      title="Enter a valid IPv4 or IPv6 address"
-    />
-    <button type="submit">Lookup</button>
-  </form>
-</main>
-
-<div id="loadingSpinner" class="spinner"></div>
-<div id="resultContainer"></div>
-
-<div class="footer">
-  Powered by <a href="https://ipwhois.app" target="_blank" style="color: var(--accent);">ipwhois.app API</a>
+<div id="result" aria-live="polite" aria-atomic="true" role="region" style="display:none;">
+  <div class="embed-header">
+    <img id="flag-img" src="" alt="Country Flag" />
+    <h2 id="ip-title">IP Information</h2>
+    <div class="embed-timestamp" id="timestamp"></div>
+  </div>
+  <div class="embed-content" id="embed-content"></div>
+  <div class="embed-footer">
+    <img src="https://i.imgur.com/qZ7j0fV.png" alt="Icon" />
+    <span>Powered by free APIs</span>
+  </div>
 </div>
 
 <script>
-  const form = document.getElementById('ipForm');
-  const ipInput = document.getElementById('ipInput');
-  const resultContainer = document.getElementById('resultContainer');
-  const loadingSpinner = document.getElementById('loadingSpinner');
+  const input = document.getElementById('ip-input');
+  const btn = document.getElementById('lookup-btn');
+  const loading = document.getElementById('loading');
+  const result = document.getElementById('result');
+  const embedContent = document.getElementById('embed-content');
+  const ipTitle = document.getElementById('ip-title');
+  const timestamp = document.getElementById('timestamp');
+  const flagImg = document.getElementById('flag-img');
 
-  // Sanitize text for HTML output
-  function escapeHtml(text) {
-    if (!text) return "N/A";
-    const map = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#039;'
-    };
-    return text.toString().replace(/[&<>"']/g, m => map[m]);
-  }
-
-  // Create embed-style field block
   function createField(name, value) {
-    return `
-      <div class="field">
-        <div class="field-name">${escapeHtml(name)}</div>
-        <div class="field-value">${escapeHtml(value)}</div>
-      </div>
-    `;
+    const field = document.createElement('div');
+    field.className = 'embed-field';
+    const fieldName = document.createElement('div');
+    fieldName.className = 'field-name';
+    fieldName.textContent = name;
+    const fieldValue = document.createElement('div');
+    fieldValue.className = 'field-value';
+    fieldValue.textContent = value || 'N/A';
+    field.appendChild(fieldName);
+    field.appendChild(fieldValue);
+    return field;
   }
 
-  // Basic IP validation regex
-  function isValidIP(ip) {
-    const ipv4Pattern = /^(\d{1,3}\.){3}\d{1,3}$/;
-    const ipv6Pattern = /^([a-fA-F0-9:]+)$/;
-    return ipv4Pattern.test(ip) || ipv6Pattern.test(ip);
+  function parseUserAgent(ua) {
+    let os = "Unknown OS";
+    let browser = "Unknown Browser";
+
+    if (/Android/.test(ua)) {
+      os = "Android";
+    } else if (/iPhone/.test(ua)) {
+      os = "iOS (iPhone)";
+    } else if (/iPad/.test(ua)) {
+      os = "iOS (iPad)";
+    } else if (/Windows NT/.test(ua)) {
+      os = "Windows";
+    } else if (/Mac OS X/.test(ua)) {
+      os = "Mac OS";
+    }
+
+    if (/Chrome\\/\\d+/.test(ua)) {
+      browser = "Chrome";
+    } else if (/Firefox\\/\\d+/.test(ua)) {
+      browser = "Firefox";
+    } else if (/Safari\\/\\d+/.test(ua) && !/Chrome/.test(ua)) {
+      browser = "Safari";
+    } else if (/Edg\\/\\d+/.test(ua)) {
+      browser = "Edge";
+    }
+
+    return { os, browser };
   }
 
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const ip = ipInput.value.trim();
-    if (!isValidIP(ip)) {
-      alert('Please enter a valid IPv4 or IPv6 address.');
+  function validateIP(ip) {
+    const ipv4 = /^(25[0-5]|2[0-4]\\d|1\\d{2}|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d{2}|[1-9]?\\d)){3}$/;
+    const ipv6 = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(::1)|(::))$/;
+    return ipv4.test(ip) || ipv6.test(ip);
+  }
+
+  async function fetchJSON(url, timeout = 7000) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Timeout')), timeout);
+      fetch(url).then(res => {
+        clearTimeout(timer);
+        if (!res.ok) reject(new Error(`HTTP error ${res.status}`));
+        else resolve(res.json());
+      }).catch(err => {
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  async function fetchIPData(ip) {
+    const apis = [
+      `https://ip-api.com/json/${ip}?fields=status,message,country,countryCode,regionName,city,zip,lat,lon,timezone,isp,org,as,query,mobile,proxy,hosting`,
+      `https://ipwhois.app/json/${ip}`,
+      `https://ipinfo.io/${ip}/json`,
+    ];
+    for (let url of apis) {
+      try {
+        const data = await fetchJSON(url);
+        if (data && (data.status === 'success' || !data.status)) {
+          return { source: url, data };
+        }
+      } catch {}
+    }
+    throw new Error('Failed to fetch IP info from APIs');
+  }
+
+  function normalizeData(raw, sourceUrl) {
+    let d = {};
+    if (sourceUrl.includes('ip-api.com')) {
+      d.ip = raw.query || 'N/A';
+      d.country = raw.country || 'N/A';
+      d.countryCode = raw.countryCode || '';
+      d.region = raw.regionName || 'N/A';
+      d.city = raw.city || 'N/A';
+      d.zip = raw.zip || 'N/A';
+      d.lat = raw.lat || 'N/A';
+      d.lon = raw.lon || 'N/A';
+      d.timezone = raw.timezone || 'N/A';
+      d.isp = raw.isp || 'N/A';
+      d.org = raw.org || 'N/A';
+      d.asn = raw.as || 'N/A';
+      d.mobile = raw.mobile ? 'Yes' : 'No';
+      d.proxy = raw.proxy ? 'Yes' : 'No';
+      d.hosting = raw.hosting ? 'Yes' : 'No';
+    } else if (sourceUrl.includes('ipwhois.app')) {
+      d.ip = raw.ip || 'N/A';
+      d.country = raw.country || 'N/A';
+      d.countryCode = raw.country_code || '';
+      d.region = raw.region || 'N/A';
+      d.city = raw.city || 'N/A';
+      d.zip = raw.postal || 'N/A';
+      d.lat = raw.latitude || 'N/A';
+      d.lon = raw.longitude || 'N/A';
+      d.timezone = raw.timezone || 'N/A';
+      d.isp = raw.isp || 'N/A';
+      d.org = raw.org || 'N/A';
+      d.asn = raw.asn || 'N/A';
+      d.mobile = raw.security?.is_mobile ? 'Yes' : 'No';
+      d.proxy = raw.security?.is_proxy ? 'Yes' : 'No';
+      d.hosting = raw.security?.is_hosting ? 'Yes' : 'No';
+    } else if (sourceUrl.includes('ipinfo.io')) {
+      d.ip = raw.ip || 'N/A';
+      d.country = raw.country || 'N/A';
+      d.countryCode = raw.country || '';
+      d.region = raw.region || 'N/A';
+      d.city = raw.city || 'N/A';
+      d.zip = raw.postal || 'N/A';
+      if (raw.loc) {
+        const [lat, lon] = raw.loc.split(',');
+        d.lat = lat;
+        d.lon = lon;
+      } else {
+        d.lat = d.lon = 'N/A';
+      }
+      d.timezone = raw.timezone || 'N/A';
+      d.isp = raw.org || 'N/A';
+      d.org = raw.org || 'N/A';
+      d.asn = raw.org || 'N/A';
+      d.mobile = 'N/A';
+      d.proxy = 'N/A';
+      d.hosting = 'N/A';
+    }
+    return d;
+  }
+
+  function formatLocalTime(tz) {
+    try {
+      return new Date().toLocaleString('en-US', { timeZone: tz });
+    } catch {
+      return 'N/A';
+    }
+  }
+
+  function getFlagEmoji(countryCode) {
+    if (!countryCode) return '';
+    return countryCode.toUpperCase().replace(/./g, char =>
+      String.fromCodePoint(127397 + char.charCodeAt(0))
+    );
+  }
+
+  async function lookupIP() {
+    const ip = input.value.trim();
+    if (!ip) {
+      alert('Please enter an IP address.');
       return;
     }
-
-    // Reset and show loading spinner
-    resultContainer.innerHTML = '';
-    loadingSpinner.style.display = 'block';
-
+    if (!validateIP(ip)) {
+      alert('Invalid IP format.');
+      return;
+    }
+    btn.disabled = true;
+    loading.style.display = 'inline-block';
+    result.style.display = 'none';
+    embedContent.innerHTML = '';
+    flagImg.src = '';
+    ipTitle.textContent = 'Loading...';
+    timestamp.textContent = '';
     try {
-      // Fetch IP info from ipwhois.app
-      const res = await fetch(`https://ipwhois.app/json/${encodeURIComponent(ip)}`);
-      if (!res.ok) throw new Error('Failed to fetch IP information.');
+      const { source, data: rawData } = await fetchIPData(ip);
+      const info = normalizeData(rawData, source);
+      const uaInfo = parseUserAgent(navigator.userAgent);
 
-      const data = await res.json();
-
-      if (data.success === false) {
-        throw new Error(data.message || "Invalid IP or not found.");
+      // IPv6 fallback
+      let ipv6 = 'N/A';
+      if (!ip.includes(':')) {
+        try {
+          const res6 = await fetch('https://api64.ipify.org?format=json');
+          if (res6.ok) {
+            const json6 = await res6.json();
+            if (json6.ip && json6.ip.includes(':')) ipv6 = json6.ip;
+          }
+        } catch {}
+      } else {
+        ipv6 = ip;
       }
 
-      // Build embed result card
-      let flagHtml = '';
-      if(data.country_flag) {
-        flagHtml = `<img src="${escapeHtml(data.country_flag)}" alt="Flag" />`;
-      }
+      const fields = [
+        { name: 'IPv4 Address', value: ip.includes(':') ? 'N/A' : ip },
+        { name: 'IPv6 Address', value: ipv6 },
+        { name: 'Country', value: `${info.country} ${getFlagEmoji(info.countryCode)}` },
+        { name: 'Region', value: info.region },
+        { name: 'City', value: info.city },
+        { name: 'Zip', value: info.zip },
+        { name: 'Latitude', value: info.lat },
+        { name: 'Longitude', value: info.lon },
+        { name: 'Timezone', value: info.timezone },
+        { name: 'Local Time', value: formatLocalTime(info.timezone) },
+        { name: 'ISP', value: info.isp },
+        { name: 'Organization', value: info.org },
+        { name: 'ASN', value: info.asn },
+        { name: 'Mobile Connection', value: info.mobile },
+        { name: 'Proxy/VPN', value: info.proxy },
+        { name: 'Hosting Provider', value: info.hosting },
+        { name: 'Operating System', value: uaInfo.os },
+        { name: 'Browser', value: uaInfo.browser },
+        { name: 'User Agent', value: navigator.userAgent },
+        { name: 'Screen Resolution', value: `${window.screen.width} × ${window.screen.height} (${window.devicePixelRatio} DPR)` }
+      ];
 
-      const fieldsHtml = [
-        createField('IPv4 Address', data.ip || "N/A"),
-        createField('IPv6 Address', data.ipv6 || "N/A"),
-        createField('Country', `${data.country || "N/A"} (${data.country_code || "N/A"}) ${flagHtml}`),
-        createField('Region', data.region || "N/A"),
-        createField('City', data.city || "N/A"),
-        createField('ZIP / Postal', data.postal || "N/A"),
-        createField('Latitude', data.latitude || "N/A"),
-        createField('Longitude', data.longitude || "N/A"),
-        createField('ISP', data.isp || "N/A"),
-        createField('Organization', data.org || "N/A"),
-        createField('ASN', data.asn || "N/A"),
-        createField('Timezone', `${data.timezone_gmt || "N/A"} (${data.timezone || "N/A"})`),
-        createField('VPN / Proxy', data.security && data.security.is_proxy ? "Yes" : "No"),
-        createField('Mobile Network', data.security && data.security.is_mobile ? "Yes" : "No"),
-        createField('Bot', data.security && data.security.is_bot ? "Yes" : "No"),
-      ].join('');
+      embedContent.innerHTML = '';
+      fields.forEach(({name, value}) => {
+        embedContent.appendChild(createField(name, value));
+      });
 
-      const embedHtml = `
-        <div class="embed">
-          <div class="embed-header">
-            ${flagHtml}
-            <h2>IP Lookup Result</h2>
-          </div>
-          <div class="embed-fields">
-            ${fieldsHtml}
-          </div>
-        </div>
-      `;
+      ipTitle.textContent = `IP Information: ${info.ip}`;
+      timestamp.textContent = new Date().toISOString().replace('T', ' ').split('.')[0] + ' UTC';
+      flagImg.src = info.countryCode
+        ? `https://flagcdn.com/w80/${info.countryCode.toLowerCase()}.png`
+        : '';
+      flagImg.alt = info.country ? `${info.country} Flag` : 'Flag';
 
-      resultContainer.innerHTML = embedHtml;
+      result.style.display = 'block';
+      setTimeout(() => result.classList.add('show'), 50);
 
     } catch (err) {
-      resultContainer.innerHTML = `<p style="color: #f04747; text-align:center; font-weight:600;">Error: ${escapeHtml(err.message)}</p>`;
+      alert('Error: ' + err.message);
     } finally {
-      loadingSpinner.style.display = 'none';
+      btn.disabled = false;
+      loading.style.display = 'none';
     }
+  }
+
+  btn.addEventListener('click', lookupIP);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') lookupIP();
   });
 </script>
 

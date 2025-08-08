@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Discord Style IP Lookup</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Whitney:wght@400;600&display=swap');
+
+  /* Discord Dark Theme Colors */
+  :root {
+    --background: #36393f;
+    --background-secondary: #2f3136;
+    --background-tertiary: #202225;
+    --text-primary: #dcddde;
+    --text-secondary: #b9bbbe;
+    --text-muted: #72767d;
+    --accent: #7289da;
+    --embed-background: #2f3136;
+    --embed-border: #202225;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0; padding: 0;
+    background: var(--background);
+    font-family: 'Whitney', 'Arial', sans-serif;
+    color: var(--text-primary);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--background-secondary);
+    padding: 15px 30px;
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--accent);
+    user-select: none;
+    text-align: center;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid #202225;
+  }
+
+  main {
+    flex: 1;
+    padding: 20px 30px;
+    display: flex;
+    justify-content: center;
+  }
+
+  form {
+    max-width: 600px;
+    width: 100%;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    padding: 15px 20px;
+    border-radius: 5px;
+    border: none;
+    font-size: 1.1rem;
+    outline: none;
+    background: var(--background-tertiary);
+    color: var(--text-primary);
+    box-shadow: inset 0 0 5px #000000aa;
+    transition: box-shadow 0.3s ease;
+  }
+  input[type="text"]:focus {
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  button {
+    margin-top: 12px;
+    width: 100%;
+    background: var(--accent);
+    border: none;
+    color: white;
+    font-weight: 600;
+    font-size: 1.1rem;
+    padding: 15px 0;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.25s ease;
+  }
+  button:hover {
+    background: #5b6eae;
+  }
+  button:disabled {
+    background: #444a66;
+    cursor: not-allowed;
+  }
+
+  /* Result Card like Discord embed */
+  .embed {
+    margin-top: 25px;
+    background: var(--embed-background);
+    border-left: 4px solid var(--accent);
+    padding: 20px;
+    border-radius: 5px;
+    color: var(--text-primary);
+    box-shadow: 0 1px 5px #00000090;
+  }
+
+  .embed-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 15px;
+  }
+
+  .embed-header img {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    margin-right: 12px;
+    object-fit: contain;
+  }
+
+  .embed-header h2 {
+    margin: 0;
+    font-weight: 600;
+    font-size: 1.3rem;
+  }
+
+  .embed-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px 20px;
+  }
+
+  .field {
+    flex: 1 1 45%;
+    min-width: 230px;
+    background: var(--background-secondary);
+    border-radius: 5px;
+    padding: 10px 15px;
+  }
+
+  .field-name {
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 5px;
+    font-size: 0.95rem;
+  }
+
+  .field-value {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    word-break: break-word;
+  }
+
+  /* Footer */
+  .footer {
+    margin-top: 25px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-align: center;
+    user-select: none;
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .field {
+      flex: 1 1 100%;
+    }
+  }
+
+  /* Spinner */
+  .spinner {
+    border: 4px solid #2f3136;
+    border-top: 4px solid var(--accent);
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    animation: spin 1s linear infinite;
+    margin: 30px auto 0;
+    display: none;
+  }
+
+  @keyframes spin {
+    0% { transform: rotate(0deg);}
+    100% { transform: rotate(360deg);}
+  }
+</style>
+</head>
+<body>
+
+<header>IP Lookup - Discord Style</header>
+
+<main>
+  <form id="ipForm" autocomplete="off">
+    <input
+      type="text"
+      id="ipInput"
+      placeholder="Enter IPv4 or IPv6 address"
+      required
+      pattern="^(([0-9]{1,3}\.){3}[0-9]{1,3}|([a-fA-F0-9:]+))$"
+      title="Enter a valid IPv4 or IPv6 address"
+    />
+    <button type="submit">Lookup</button>
+  </form>
+</main>
+
+<div id="loadingSpinner" class="spinner"></div>
+<div id="resultContainer"></div>
+
+<div class="footer">
+  Powered by <a href="https://ipwhois.app" target="_blank" style="color: var(--accent);">ipwhois.app API</a>
+</div>
+
+<script>
+  const form = document.getElementById('ipForm');
+  const ipInput = document.getElementById('ipInput');
+  const resultContainer = document.getElementById('resultContainer');
+  const loadingSpinner = document.getElementById('loadingSpinner');
+
+  // Sanitize text for HTML output
+  function escapeHtml(text) {
+    if (!text) return "N/A";
+    const map = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;'
+    };
+    return text.toString().replace(/[&<>"']/g, m => map[m]);
+  }
+
+  // Create embed-style field block
+  function createField(name, value) {
+    return `
+      <div class="field">
+        <div class="field-name">${escapeHtml(name)}</div>
+        <div class="field-value">${escapeHtml(value)}</div>
+      </div>
+    `;
+  }
+
+  // Basic IP validation regex
+  function isValidIP(ip) {
+    const ipv4Pattern = /^(\d{1,3}\.){3}\d{1,3}$/;
+    const ipv6Pattern = /^([a-fA-F0-9:]+)$/;
+    return ipv4Pattern.test(ip) || ipv6Pattern.test(ip);
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ip = ipInput.value.trim();
+    if (!isValidIP(ip)) {
+      alert('Please enter a valid IPv4 or IPv6 address.');
+      return;
+    }
+
+    // Reset and show loading spinner
+    resultContainer.innerHTML = '';
+    loadingSpinner.style.display = 'block';
+
+    try {
+      // Fetch IP info from ipwhois.app
+      const res = await fetch(`https://ipwhois.app/json/${encodeURIComponent(ip)}`);
+      if (!res.ok) throw new Error('Failed to fetch IP information.');
+
+      const data = await res.json();
+
+      if (data.success === false) {
+        throw new Error(data.message || "Invalid IP or not found.");
+      }
+
+      // Build embed result card
+      let flagHtml = '';
+      if(data.country_flag) {
+        flagHtml = `<img src="${escapeHtml(data.country_flag)}" alt="Flag" />`;
+      }
+
+      const fieldsHtml = [
+        createField('IPv4 Address', data.ip || "N/A"),
+        createField('IPv6 Address', data.ipv6 || "N/A"),
+        createField('Country', `${data.country || "N/A"} (${data.country_code || "N/A"}) ${flagHtml}`),
+        createField('Region', data.region || "N/A"),
+        createField('City', data.city || "N/A"),
+        createField('ZIP / Postal', data.postal || "N/A"),
+        createField('Latitude', data.latitude || "N/A"),
+        createField('Longitude', data.longitude || "N/A"),
+        createField('ISP', data.isp || "N/A"),
+        createField('Organization', data.org || "N/A"),
+        createField('ASN', data.asn || "N/A"),
+        createField('Timezone', `${data.timezone_gmt || "N/A"} (${data.timezone || "N/A"})`),
+        createField('VPN / Proxy', data.security && data.security.is_proxy ? "Yes" : "No"),
+        createField('Mobile Network', data.security && data.security.is_mobile ? "Yes" : "No"),
+        createField('Bot', data.security && data.security.is_bot ? "Yes" : "No"),
+      ].join('');
+
+      const embedHtml = `
+        <div class="embed">
+          <div class="embed-header">
+            ${flagHtml}
+            <h2>IP Lookup Result</h2>
+          </div>
+          <div class="embed-fields">
+            ${fieldsHtml}
+          </div>
+        </div>
+      `;
+
+      resultContainer.innerHTML = embedHtml;
+
+    } catch (err) {
+      resultContainer.innerHTML = `<p style="color: #f04747; text-align:center; font-weight:600;">Error: ${escapeHtml(err.message)}</p>`;
+    } finally {
+      loadingSpinner.style.display = 'none';
+    }
+  });
+</script>
+
+</body>
+</html>
